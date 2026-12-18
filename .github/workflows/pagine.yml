@@ -1,0 +1,61 @@
+# Pubblica il gioco su GitHub Pages a ogni push su main.
+#
+# Serve pubblicare, e non basta la rete locale: la fotocamera e i sensori di
+# movimento, su iPhone, esistono solo in un contesto sicuro (https). Da
+# http://192.168.x.x il gioco si apre ma non vede niente.
+#
+# I test girano prima della build: una partita che non parte non deve arrivare
+# sul telefono di nessuno.
+
+name: pagine
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pagine
+  cancel-in-progress: true
+
+jobs:
+  costruisci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # `npm ci` installa esattamente package-lock.json, e il suo postinstall
+      # copia il motore di MediaPipe in public/mediapipe
+      - run: npm ci
+
+      - name: test della logica
+        run: npm test
+
+      - name: build
+        run: npm run build
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  pubblica:
+    needs: costruisci
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,23 @@
+# segreti
+.env
+.env.*
+
+# sistema ed editor
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
+*.swp
+
+# dipendenze e prodotti della compilazione
+node_modules/
+dist/
+*.local
+
+# il motore di MediaPipe: lo copia `npm install` da node_modules, cosi' la
+# versione resta quella fissata da package-lock.json e non un file a parte
+public/mediapipe/
+
+# schermate di verifica: si rigenerano con gli strumenti, non vanno in git
+schermate/

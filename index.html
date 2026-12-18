@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <!-- viewport-fit=cover: il gioco va sotto l'isola dinamica e la barra di
+         casa, e i margini li rimette il CSS con env(safe-area-inset-*) -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <!-- Safari non guarda `display` del manifest: e' questo che fa aprire il
+         gioco dalla schermata Home senza le barre del browser -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Lampo" />
+    <meta name="theme-color" content="#05070d" />
+    <meta name="description" content="Laser tag in realtà aumentata: da solo contro i droni di luce, o in duello con un amico." />
+    <link rel="apple-touch-icon" href="icone/icona-180.png" />
+    <link rel="icon" type="image/png" href="icone/icona-192.png" />
+    <title>Lampo</title>
+  </head>
+  <body>
+    <!-- Il palco: la fotocamera in fondo, sopra lo scheletro delle persone
+         (2D), sopra ancora la scena 3D trasparente. I tocchi li legge lui. -->
+    <div id="palco">
+      <video id="fotocamera" playsinline muted></video>
+      <canvas id="sagome"></canvas>
+      <canvas id="scena"></canvas>
+    </div>
+
+    <div id="ferita" aria-hidden="true"></div>
+
+    <div id="interfaccia" data-stato="home" data-sala="scelta">
+      <!-- il mirino e' di tutti gli stati in cui si spara -->
+      <div id="mirino" class="mirino" aria-hidden="true">
+        <svg viewBox="-50 -50 100 100">
+          <circle class="calore-fondo" r="34" />
+          <circle class="calore" r="34" pathLength="100" />
+          <path class="croce" d="M -24 0 H -10 M 10 0 H 24 M 0 -24 V -10 M 0 10 V 24" />
+          <circle class="punto" r="2.4" />
+          <path class="segno" d="M -20 -20 L -9 -9 M 20 -20 L 9 -9 M -20 20 L -9 9 M 20 20 L 9 9" />
+        </svg>
+      </div>
+      <p id="annuncio" class="annuncio" aria-live="polite"></p>
+      <p id="volanti" class="volanti"></p>
+      <div id="vita-sopra" class="vita-sopra" aria-hidden="true"><i></i></div>
+
+      <!-- ============================================================ home -->
+      <section class="schermata" data-per="home">
+        <div class="titolo">
+          <h1>LAMPO</h1>
+          <p class="sottotitolo">laser tag in realtà aumentata</p>
+        </div>
+        <div class="scelte">
+          <button class="scelta" data-azione="solo">
+            <span class="nome">Da solo</span>
+            <span class="spiega">Abbatti i droni di luce che ti girano attorno</span>
+          </button>
+          <button class="scelta duello" data-azione="duello">
+            <span class="nome">Duello</span>
+            <span class="spiega">Sfida un amico: due iPhone, uno contro l'altro</span>
+          </button>
+        </div>
+        <p class="record" data-campo="record"></p>
+        <p class="avviso">Si gioca in piedi, girando il telefono. Prima di voltarti guarda dove metti i piedi.</p>
+      </section>
+
+      <!-- =========================================================== avvio -->
+      <section class="schermata" data-per="avvio">
+        <div class="attesa">
+          <div class="ruota"></div>
+          <p data-campo="avvio">Apro la fotocamera...</p>
+        </div>
+      </section>
+
+      <!-- ============================================================ solo -->
+      <section class="schermata hud" data-per="solo">
+        <div class="barra-alta">
+          <div class="punteggio">
+            <span data-campo="punti">0</span>
+            <span class="moltiplicatore" data-campo="moltiplicatore"></span>
+          </div>
+          <p class="ondata" data-campo="ondata"></p>
+          <button class="tondo" data-azione="pausa" aria-label="Pausa">
+            <svg viewBox="0 0 20 20"><path d="M6 4v12M14 4v12" /></svg>
+          </button>
+        </div>
+        <div class="vite" data-campo="vite"></div>
+        <canvas id="radar" class="radar"></canvas>
+        <p class="aiuto" data-campo="aiuto-solo"></p>
+      </section>
+
+      <section class="schermata pannello" data-per="solo-pausa">
+        <h2>Pausa</h2>
+        <button class="primario" data-azione="riprendi">Riprendi</button>
+        <button data-azione="ricentra">Metti il davanti dove guardo</button>
+        <button data-azione="menu">Esci dalla partita</button>
+      </section>
+
+      <section class="schermata pannello" data-per="solo-fine">
+        <p class="etichetta">Partita finita</p>
+        <p class="grande" data-campo="fine-punti">0</p>
+        <p class="nuovo-record" data-campo="fine-record">Nuovo record</p>
+        <dl class="statistiche">
+          <div><dt>Ondata</dt><dd data-campo="fine-ondata">1</dd></div>
+          <div><dt>Droni abbattuti</dt><dd data-campo="fine-abbattuti">0</dd></div>
+          <div><dt>Precisione</dt><dd data-campo="fine-precisione">0%</dd></div>
+        </dl>
+        <button class="primario" data-azione="solo">Ancora</button>
+        <button data-azione="menu">Menu</button>
+      </section>
+
+      <!-- ============================================================ sala -->
+      <section class="schermata pannello basso" data-per="sala">
+        <div class="parte" data-parte="scelta">
+          <label class="campo">
+            <span>Il tuo nome</span>
+            <input data-campo="nome" maxlength="16" autocomplete="nickname" enterkeyhint="done" />
+          </label>
+          <button class="primario" data-azione="crea">Crea una stanza</button>
+          <div class="entra">
+            <input
+              data-campo="codice"
+              maxlength="4"
+              placeholder="CODICE"
+              autocapitalize="characters"
+              autocomplete="off"
+              autocorrect="off"
+              spellcheck="false"
+              enterkeyhint="go"
+            />
+            <button data-azione="entra">Entra</button>
+          </div>
+        </div>
+        <div class="parte" data-parte="creata">
+          <p class="etichetta">Codice della stanza</p>
+          <p class="codice" data-campo="codice-stanza"></p>
+          <p class="testo">Dettalo all'altro giocatore: lo scrive nel suo telefono, alla voce Entra.</p>
+        </div>
+        <div class="parte" data-parte="entro">
+          <p class="testo">Mi collego alla stanza...</p>
+        </div>
+        <div class="parte" data-parte="collegato">
+          <p class="testo">Collegato con <strong data-campo="sala-avversario"></strong></p>
+          <p class="etichetta" data-campo="sala-pronto"></p>
+          <button class="primario" data-azione="pronto" data-campo="pulsante-pronto">Sono pronto</button>
+        </div>
+        <p class="suggerimento" data-campo="sala-stato"></p>
+        <button class="indietro" data-azione="menu">Esci</button>
+      </section>
+
+      <!-- ========================================================= duello -->
+      <section class="schermata hud" data-per="duello">
+        <button class="tondo esci-duello" data-azione="menu" aria-label="Esci dal duello">
+          <svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15" /></svg>
+        </button>
+        <div class="vita avversario">
+          <span class="nome" data-campo="nome-avversario"></span>
+          <div class="barra"><i data-campo="vita-avversario"></i></div>
+        </div>
+        <div class="vita mia">
+          <div class="barra"><i data-campo="vita-mia"></i></div>
+          <span class="nome" data-campo="nome-mio"></span>
+        </div>
+      </section>
+
+      <section class="schermata pannello" data-per="duello-fine">
+        <p class="grande" data-campo="esito"></p>
+        <p class="etichetta" data-campo="vittorie"></p>
+        <dl class="statistiche">
+          <div><dt>Colpi a segno</dt><dd data-campo="duello-segno">0</dd></div>
+          <div><dt>Precisione</dt><dd data-campo="duello-precisione">0%</dd></div>
+          <div><dt>Colpi subiti</dt><dd data-campo="duello-subiti">0</dd></div>
+        </dl>
+        <p class="etichetta" data-campo="rivincita-stato"></p>
+        <button class="primario" data-azione="pronto">Rivincita</button>
+        <button data-azione="menu">Esci</button>
+      </section>
+
+      <!-- ========================================================== errore -->
+      <section class="schermata pannello" data-per="errore">
+        <h2 data-campo="errore-titolo"></h2>
+        <p class="testo" data-campo="errore-testo"></p>
+        <button class="primario" data-azione="menu">Torna al menu</button>
+      </section>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
